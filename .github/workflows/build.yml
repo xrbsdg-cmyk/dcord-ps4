@@ -1,0 +1,50 @@
+name: Build Dcord PKG
+on: workflow_dispatch
+
+jobs:
+  pkg:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          softwareupdate --install-rosetta --agree-to-license || true
+          brew install llvm@18 cmake nasm ffmpeg
+
+      - name: OpenOrbis 0.5.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p oo-dl oo-x "$HOME/.local"
+          gh release download v0.5.4 -R OpenOrbis/OpenOrbis-PS4-Toolchain -D oo-dl
+          ls -l oo-dl
+          for f in oo-dl/*.tar.gz; do tar -xzf "$f" -C oo-x; done
+          tool=$(find oo-x -name create-fself-macos | head -1)
+          test -n "$tool" || { echo "No macOS OpenOrbis found"; exit 1; }
+          root=$(dirname "$(dirname "$(dirname "$tool")")")
+          cp -R "$root" "$HOME/.local/openorbis"
+          chmod +x "$HOME"/.local/openorbis/bin/macos/*
+
+      - name: Payload SDK
+        run: |
+          git clone --depth 1 https://github.com/ps4-payload-dev/sdk "$RUNNER_TEMP/sdk"
+          export LLVM_CONFIG=/opt/homebrew/opt/llvm@18/bin/llvm-config
+          make -C "$RUNNER_TEMP/sdk" DESTDIR="$HOME/.local/ps4-payload-sdk" install
+
+      - name: Libraries
+        run: make deps
+
+      - name: Package
+        run: make pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dcord-pkg
+          path: build/pkg-*/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dcord-pkg
+          path: build/pkg-*/

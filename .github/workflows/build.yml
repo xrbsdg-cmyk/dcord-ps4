@@ -35,6 +35,10 @@ jobs:
           cp -R "$root" "$HOME/.local/openorbis"
           bin="$HOME/.local/openorbis/bin"
           chmod +x "$bin"/linux/*
+          # Add the header OpenSSL asks for, if it is missing
+          inc="$HOME/.local/openorbis/include"
+          mkdir -p "$inc/sys"
+          [ -f "$inc/sys/endian.h" ] || echo '#include <endian.h>' > "$inc/sys/endian.h"
           # Give the Linux tools the names the Mac build expects
           mkdir -p "$bin/macos"
           ln -sf "$bin/linux/create-fself" "$bin/macos/create-fself-macos"

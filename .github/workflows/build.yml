@@ -18,10 +18,8 @@ jobs:
           sudo mkdir -p /opt/homebrew/opt
           sudo ln -s /usr/lib/llvm-18 /opt/homebrew/opt/llvm@18
           # The PKG tool needs the old OpenSSL 1.1
-          url=http://security.ubuntu.com/ubuntu/pool/main/o/openssl/
-          deb=$(curl -fsSL "$url" | grep -o 'libssl1\.1_[^"<>]*_amd64\.deb' | sort -V | tail -1)
-          curl -fsSLO "$url$deb"
-          sudo dpkg -i "$deb"
+          curl -fsSL -o libssl.deb https://launchpad.net/ubuntu/+archive/primary/+files/libssl1.1_1.1.1f-1ubuntu2_amd64.deb
+          sudo dpkg -i libssl.deb
 
       - name: OpenOrbis 0.5.4
         env:

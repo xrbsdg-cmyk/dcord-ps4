@@ -3,7 +3,7 @@ on: workflow_dispatch
 
 jobs:
   pkg:
-    runs-on:  ubuntu-24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
@@ -12,8 +12,16 @@ jobs:
 
       - name: Tools
         run: |
-          softwareupdate --install-rosetta --agree-to-license || true
-          brew install llvm@18 cmake nasm ffmpeg
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev cmake nasm ffmpeg
+          # The build scripts look for LLVM where a Mac keeps it
+          sudo mkdir -p /opt/homebrew/opt
+          sudo ln -s /usr/lib/llvm-18 /opt/homebrew/opt/llvm@18
+          # The PKG tool needs the old OpenSSL 1.1
+          url=http://security.ubuntu.com/ubuntu/pool/main/o/openssl/
+          deb=$(curl -fsSL "$url" | grep -o 'libssl1\.1_[^"<>]*_amd64\.deb' | sort -V | tail -1)
+          curl -fsSLO "$url$deb"
+          sudo dpkg -i "$deb"
 
       - name: OpenOrbis 0.5.4
         env:
@@ -23,27 +31,36 @@ jobs:
           gh release download v0.5.4 -R OpenOrbis/OpenOrbis-PS4-Toolchain -D oo-dl
           ls -l oo-dl
           for f in oo-dl/*.tar.gz; do tar -xzf "$f" -C oo-x; done
-          tool=$(find oo-x -name create-fself-macos | head -1)
-          test -n "$tool" || { echo "No macOS OpenOrbis found"; exit 1; }
+          tool=$(find oo-x -path '*bin/linux/create-fself' | head -1)
+          test -n "$tool" || { echo "No Linux OpenOrbis found"; exit 1; }
           root=$(dirname "$(dirname "$(dirname "$tool")")")
           cp -R "$root" "$HOME/.local/openorbis"
-          chmod +x "$HOME"/.local/openorbis/bin/macos/*
+          bin="$HOME/.local/openorbis/bin"
+          chmod +x "$bin"/linux/*
+          # Give the Linux tools the names the Mac build expects
+          mkdir -p "$bin/macos"
+          ln -sf "$bin/linux/create-fself" "$bin/macos/create-fself-macos"
+          ln -sf "$bin/linux/create-gp4" "$bin/macos/create-gp4"
+          ln -sf "$bin/linux/PkgTool.Core" "$bin/macos/PkgTool.Core"
 
       - name: Payload SDK
         run: |
           git clone --depth 1 https://github.com/ps4-payload-dev/sdk "$RUNNER_TEMP/sdk"
-          export LLVM_CONFIG=/opt/homebrew/opt/llvm@18/bin/llvm-config
+          export LLVM_CONFIG=/usr/lib/llvm-18/bin/llvm-config
           make -C "$RUNNER_TEMP/sdk" DESTDIR="$HOME/.local/ps4-payload-sdk" install
 
       - name: Libraries
-        run: make deps
+        run: |
+          ps4/deps.sh
+          ps4/dave.sh app
+          ps4/dave.sh payload
+          ps4/x264.sh payload
 
       - name: Package
-        run: make pkg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dcord-pkg
-          path: build/pkg-*/
+        run: |
+          sed -i "s/sed -i '' -e/sed -i -e/" ps4/ui/pkg.mk
+          make pkg
+
       - uses: actions/upload-artifact@v4
         with:
           name: dcord-pkg

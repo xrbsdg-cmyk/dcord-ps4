@@ -3,7 +3,7 @@ on: workflow_dispatch
 
 jobs:
   pkg:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 90
     env:
       DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"

@@ -47,9 +47,18 @@ jobs:
 
       - name: Payload SDK
         run: |
-          git clone --depth 1 https://github.com/ps4-payload-dev/sdk "$RUNNER_TEMP/sdk"
           export LLVM_CONFIG=/usr/lib/llvm-18/bin/llvm-config
-          make -C "$RUNNER_TEMP/sdk" DESTDIR="$HOME/.local/ps4-payload-sdk" install
+          sdk="$HOME/.local/ps4-payload-sdk"
+          curl -fsSL -o sdk.zip https://github.com/ps4-payload-dev/sdk/releases/latest/download/ps4-payload-sdk.zip
+          unzip -q sdk.zip -d sdk-x
+          tool=$(find sdk-x -name orbis-clang -path '*bin/*' | head -1)
+          test -n "$tool" || { echo "No SDK in the download"; exit 1; }
+          cp -R "$(dirname "$(dirname "$tool")")" "$sdk"
+          if [ ! -f "$sdk/target/lib/libc++.a" ]; then
+            git clone --depth 1 https://github.com/ps4-payload-dev/sdk "$RUNNER_TEMP/sdk"
+            cd "$RUNNER_TEMP/sdk"
+            PS4_PAYLOAD_SDK="$sdk" ./libcxx.sh
+          fi
 
       - name: Libraries
         run: |
